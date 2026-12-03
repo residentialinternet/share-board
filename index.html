@@ -117,9 +117,10 @@
   <section id="login" class="login card" hidden>
     <img class="logo" src="logo.png" alt="RESIDENTIAL INTERNET" width="200"><h1 id="loginTitle">案件進捗共有システム</h1>
     <div class="muted">パスワードを入力してください</div>
-    <form id="loginForm" autocomplete="off">
+    <form id="loginForm" method="post" action="#">
+      <input id="un" type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <label class="f" for="pw">パスワード</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required>
       <label class="chk"><input id="remember" type="checkbox"> このブラウザでは次回から入力しない（60日間）</label>
       <div class="muted" style="margin-top:4px">※共用のパソコンではチェックしないでください</div>
       <div class="row" style="margin-top:14px"><button class="btn primary" id="loginBtn" type="submit">開く</button></div>
@@ -221,7 +222,14 @@
       try{ data = await decryptWith(saved.k); session = {k:saved.k, wt:saved.wt}; show(); return; }
       catch(e){ store.clear(); }   // パスワードが変わった等
     }
-    $("login").hidden=false; $("pw").focus();
+    $("login").hidden=false; $("un").value = KEYNAME; $("pw").focus();
+    // ブラウザ(Google/iCloud等)に保存済みのパスワードがあれば自動で入力して開く
+    try{
+      if(window.PasswordCredential && navigator.credentials){
+        var cred = await navigator.credentials.get({password:true, mediation:"optional"});
+        if(cred && cred.id===KEYNAME && cred.password){ $("pw").value = cred.password; $("loginForm").requestSubmit(); }
+      }
+    }catch(e){}
   }
 
   $("loginForm").addEventListener("submit", async function(e){
@@ -231,6 +239,8 @@
       data = await decryptWith(k);                     // 間違っていれば失敗する
       var wt = await writeToken(k); session = {k:k, wt:wt};
       if($("remember").checked) store.set(k, wt);
+      // ブラウザのパスワード保存(Google/iCloud等)を提案する
+      try{ if(window.PasswordCredential && navigator.credentials) await navigator.credentials.store(new PasswordCredential({id:KEYNAME, password:$("pw").value, name:data.title||KEYNAME})); }catch(e){}
       $("pw").value = ""; show();
     }catch(err){ $("loginErr").textContent = "パスワードが違います。"; }
     $("loginBtn").disabled=false; $("loginBtn").textContent="開く";
