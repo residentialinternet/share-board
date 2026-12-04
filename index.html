@@ -226,7 +226,7 @@
     // ブラウザ(Google/iCloud等)に保存済みのパスワードがあれば自動で入力して開く
     try{
       if(window.PasswordCredential && navigator.credentials){
-        var cred = await navigator.credentials.get({password:true, mediation:"optional"});
+        var cred = await navigator.credentials.get({password:true, mediation:"silent"});
         if(cred && cred.id===KEYNAME && cred.password){ $("pw").value = cred.password; $("loginForm").requestSubmit(); }
       }
     }catch(e){}
