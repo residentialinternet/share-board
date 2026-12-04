@@ -203,9 +203,15 @@
 
   // ---------- 記憶（パスワードそのものは保存しない。復号用の鍵と書込トークンだけを60日） ----------
   var store = {
-    get: function(){ try{ var v = JSON.parse(localStorage.getItem("sb:"+KEYNAME)||"null"); if(v && v.exp>Date.now()) return v; }catch(e){} return null; },
+    // 60日記憶(localStorage)を優先し、無ければこのタブの間だけ(sessionStorage・再読み込みでは維持／タブを閉じると消える)
+    get: function(){
+      try{ var v = JSON.parse(localStorage.getItem("sb:"+KEYNAME)||"null"); if(v && v.exp>Date.now()) return v; }catch(e){}
+      try{ var t = JSON.parse(sessionStorage.getItem("sb:"+KEYNAME)||"null"); if(t) return t; }catch(e){}
+      return null;
+    },
     set: function(k, wt){ try{ localStorage.setItem("sb:"+KEYNAME, JSON.stringify({k:k, wt:wt, exp:Date.now()+DAYS60})); }catch(e){} },
-    clear: function(){ try{ localStorage.removeItem("sb:"+KEYNAME); }catch(e){} }
+    setTab: function(k, wt){ try{ sessionStorage.setItem("sb:"+KEYNAME, JSON.stringify({k:k, wt:wt})); }catch(e){} },
+    clear: function(){ try{ localStorage.removeItem("sb:"+KEYNAME); }catch(e){} try{ sessionStorage.removeItem("sb:"+KEYNAME); }catch(e){} }
   };
 
   // ---------- 起動 ----------
@@ -238,6 +244,7 @@
       var k = await deriveKeyHex($("pw").value);
       data = await decryptWith(k);                     // 間違っていれば失敗する
       var wt = await writeToken(k); session = {k:k, wt:wt};
+      store.setTab(k, wt);                       // このタブの間は再読み込みしてもログインのまま
       if($("remember").checked) store.set(k, wt);
       // ブラウザのパスワード保存(Google/iCloud等)を提案する
       try{ if(window.PasswordCredential && navigator.credentials) await navigator.credentials.store(new PasswordCredential({id:KEYNAME, password:$("pw").value, name:data.title||KEYNAME})); }catch(e){}
