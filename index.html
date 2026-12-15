@@ -74,6 +74,12 @@
   td:nth-child(2){background:var(--surface)}
   th:nth-child(2){z-index:3}
   tr.upd td.act{box-shadow:inset 4px 0 0 #e0a030}
+  .tiles{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
+  .tile{min-width:150px;border-radius:10px;padding:10px 14px;color:#fff;background:#3b82c4}.tile small{display:block;font-size:12px;opacity:.9}.tile b{font-size:24px;margin-right:3px}
+  .tile.t-wifi{background:#2f9e6e}.tile.t-cam{background:#d9822b}.tile.t-ip{background:#7c5cbf}.tile.t-units{background:#5a6b7b}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .chips button{font:inherit;font-size:12px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer}
+  .chips button.on{background:#2f6fb0;border-color:#2f6fb0;color:#fff}
   .tabs{display:flex;gap:6px;margin:0 0 10px}
   .tabs button{font:inherit;font-size:14px;padding:6px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink2);cursor:pointer}
   .tabs button b{margin-left:6px;font-size:12px;font-weight:700}
@@ -137,7 +143,8 @@
       <div class="contact" id="contact" hidden></div>
       <button class="btn" id="logout" type="button" title="このブラウザに保存した情報を消します">ログアウト</button>
     </header>
-    <div class="tabs" id="tabs"><button type="button" data-t="prog">進行中<b id="cntProg"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="prog">進行中<b id="cntProg"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button><button type="button" data-t="intro">導入物件<b id="cntIntro"></b></button></div>
+    <div id="introbar" hidden><div class="tiles" id="tiles"></div><div class="chips" id="chips"></div></div>
     <div class="tools">
       <input id="q" type="search" placeholder="物件名などで絞り込み">
       <button class="btn primary" id="add" type="button">＋ 物件を追加</button>
@@ -263,14 +270,14 @@
     return String(v);
   }
   // 機能のON/OFF(管理会社版など。data.features が無い従来の共有先はすべてON)。サーバー側(GAS)でも同じ設定で拒否される
-  function F(){ var f = data && data.features; return f ? { create: f.create !== false, upload: f.upload !== false, edit: f.edit !== false, box: f.box !== false } : { create: true, upload: true, edit: true, box: true }; }
+  function F(){ var f = data && data.features; return f ? { create: f.create !== false, upload: f.upload !== false, edit: f.edit !== false, box: f.box !== false, summary: f.summary !== false, search: f.search !== false, badge: f.badge !== false } : { create: true, upload: true, edit: true, box: true, summary: true, search: true, badge: true }; }
   function show(){
     $("login").hidden=true; $("main").hidden=false;
     document.title = data.title + " | 案件進捗共有システム";
     $("title").textContent = data.title;
     $("updated").textContent = data.updated ? "最終更新 " + data.updated.replace("T"," ").slice(0,16) : "";
     var st = data.stats, sb = $("stats");
-    if(st && typeof st.requests === "number"){
+    if(F().badge && st && typeof st.requests === "number"){
       var rate = st.requests > 0 ? Math.round(st.completed * 100 / st.requests) : 0;
       sb.innerHTML = '<span class="stat req">🏗 総依頼数 <b>' + st.requests + '</b> 件</span><span class="stat done">✅ 完工件数 <b>' + st.completed + '</b> 件</span><span class="rate"><i><em style="width:' + rate + '%"></em></i>完工率 ' + rate + '%</span>';
       sb.hidden = false;
@@ -299,8 +306,46 @@
   function enabledTabs(){ return (data && data.tabs && data.tabs.length) ? data.tabs : ["prog","done"]; }
   function rowTab(x){ return x.tab || (x.done ? "done" : "prog"); }
   document.querySelectorAll("#tabs button").forEach(function(bt){ bt.addEventListener("click", function(){ tab = bt.dataset.t; render(); }); });
+  // ---------- 導入物件タブ(2026-12-15)：完工日のある物件(失注除く)を、設備・月額・カメラなどの列つきで見る ----------
+  var chip = "all";
+  function isIntro(r){ return !!r.fin && r.tab !== "lost"; }
+  function eqOf(r){ return String(r.v["設備区分"] || ""); }
+  function chipOk(r){
+    if(chip === "wifi") return eqOf(r).indexOf("Wi-Fi") >= 0;
+    if(chip === "lan") return eqOf(r).indexOf("LAN") >= 0;
+    if(chip === "ip") return String(r.v["IPインターホン"] || "") === "あり";
+    if(chip === "cam") return (Number(r.v["カメラ台数"]) || 0) > 0;
+    return true;
+  }
+  function hasCol(l){ return data.columns.some(function(c){ return c.l === l; }); }
+  function drawIntro(rows){
+    var bar = $("introbar"), on = tab === "intro";
+    bar.hidden = !on; if(!on) return;
+    var tl = $("tiles"), cs = $("chips"); tl.textContent = ""; cs.textContent = "";
+    var wifi = rows.filter(function(r){ return eqOf(r).indexOf("Wi-Fi") >= 0; }).length,
+        cam = rows.reduce(function(a, r){ return a + (Number(r.v["カメラ台数"]) || 0); }, 0),
+        ip = rows.filter(function(r){ return String(r.v["IPインターホン"] || "") === "あり"; }).length,
+        units = rows.reduce(function(a, r){ return a + (Number(r.v["戸数"]) || 0); }, 0);
+    var defs = { bld: ["お建物数", rows.length, "棟", ""], wifi: ["埋込Wi-Fi棟数", wifi, "棟", "t-wifi"], cam: ["防犯カメラ台数", cam, "台", "t-cam"], ip: ["IPインターホン棟数", ip, "棟", "t-ip"], units: ["戸数合計", units, "戸", "t-units"] };
+    var want = (data.tiles && data.tiles.length) ? data.tiles : ["bld","wifi","cam","ip"];
+    if(F().summary) want.forEach(function(k){ var d = defs[k]; if(!d) return;
+      var t = document.createElement("div"); t.className = "tile " + d[3];
+      var sm = document.createElement("small"); sm.textContent = d[0]; var b = document.createElement("b"); b.textContent = d[1].toLocaleString("ja-JP");
+      t.appendChild(sm); t.appendChild(b); t.appendChild(document.createTextNode(d[2])); tl.appendChild(t); });
+    tl.hidden = !tl.childNodes.length;
+    var items = [["all","すべて"]];
+    if(hasCol("設備区分")){ items.push(["wifi","埋込Wi-Fi"]); items.push(["lan","LAN差込口"]); }
+    if(hasCol("IPインターホン")) items.push(["ip","IPインターホンあり"]);
+    if(hasCol("カメラ台数")) items.push(["cam","防犯カメラあり"]);
+    if(F().search && items.length > 1) items.forEach(function(it){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = it[1]; b.className = chip === it[0] ? "on" : "";
+      b.addEventListener("click", function(){ chip = it[0]; render(); }); cs.appendChild(b); });
+    cs.hidden = !cs.childNodes.length;
+  }
   function render(){
-    var kw = $("q").value.trim().toLowerCase(), rows = data.rows.filter(function(r){ return rowTab(r) === tab; });
+    var kw = $("q").value.trim().toLowerCase(), rows = data.rows.filter(function(r){ return tab === "intro" ? isIntro(r) : rowTab(r) === tab; });
+    var introRows = rows;
+    if(tab === "intro") rows = rows.filter(function(r){ return chipOk(r); });
     if(kw) rows = rows.filter(function(r){ return Object.keys(r.v).some(function(k){ return String(r.v[k]).toLowerCase().indexOf(kw)>=0; }); });
     if(sortCol!=null){ var cl = data.columns[sortCol].l; rows.sort(function(a,b){ var x=a.v[cl], y=b.v[cl]; if(data.columns[sortCol].t==="num"){ x=Number(x)||0; y=Number(y)||0; } return (x<y?-1:x>y?1:0)*sortDir; }); }
     var tb = $("tbody"); tb.textContent = "";
@@ -324,8 +369,10 @@
       tb.appendChild(tr);
     });
     $("count").textContent = rows.length + "件";
+    drawIntro(introRows);
     var en = enabledTabs(); if(en.indexOf(tab) < 0) tab = en[0];
-    var cnt = { prog:0, done:0, lost:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; });
+    var cnt = { prog:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; if(isIntro(x)) cnt.intro++; });
+    $("cntIntro").textContent = cnt.intro;
     $("cntProg").textContent = cnt.prog; $("cntDone").textContent = cnt.done; $("cntLost").textContent = cnt.lost;
     document.querySelectorAll("#tabs button").forEach(function(bt){ bt.hidden = en.indexOf(bt.dataset.t) < 0; bt.classList.toggle("on", bt.dataset.t === tab); });
     $("tabs").hidden = en.length < 2;
