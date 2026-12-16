@@ -269,7 +269,7 @@
   function fmtCell(col, v){
     if(v==="" || v==null) return "";
     if(col.t==="date") return fmtDate(v);
-    if(col.t==="num") return Number(v).toLocaleString("ja-JP");
+    if(col.t==="num"){ var s = Number(v).toLocaleString("ja-JP"); return col.l==="カメラ台数" ? s + "台" : col.l==="月額費用" ? s + "円" : s; }   /* 単位つき表示(2026-12-17) */
     return String(v);
   }
   // 機能のON/OFF(管理会社版など。data.features が無い従来の共有先はすべてON)。サーバー側(GAS)でも同じ設定で拒否される
