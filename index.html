@@ -150,6 +150,7 @@
       <button class="btn primary" id="add" type="button">＋ 物件を追加</button>
       <span class="muted" id="count"></span>
       <a class="btn" id="boxBtn" href="#" target="_blank" rel="noopener noreferrer" hidden>📁 共有フォルダ</a>
+      <a class="btn" id="safieBtn" href="https://safie.link/mypage/auth/login" target="_blank" rel="noopener noreferrer" hidden title="セーフィー（防犯カメラ）のマイページを開きます"><img src="safie.png" alt="" style="height:18px;width:18px;vertical-align:-4px;margin-right:4px">セーフィー</a>
       <a class="btn" id="manualBtn" href="manual/" target="_blank" rel="noopener" title="操作マニュアルを開きます（PDFでも保存できます）">📖 操作マニュアル</a>
       <div class="legend"><span><i style="background:#f4c7c3"></i>お客様入力項目</span><span><i style="background:#fbe58c"></i>レジデンシャルインターネット入力項目</span></div>
     </div>
@@ -297,6 +298,7 @@
       tr.appendChild(th);
     });
     var ta = document.createElement("th"); ta.className = "act"; ta.textContent = ""; ta.style.cursor = "default"; tr.insertBefore(ta, tr.firstChild);
+    $("safieBtn").hidden = !hasCol("カメラ台数");   /* 防犯カメラの列がある共有先だけセーフィーボタンを出す(2026-12-16) */
     var bx = $("boxBtn"); if(F().box && data.box && /^https?:\/\//i.test(data.box)){ bx.href = data.box; bx.hidden = false; } else { bx.hidden = true; }
     if(!F().create) $("empty").textContent = "表示できる物件がまだありません。";
     $("thead").textContent = ""; $("thead").appendChild(tr);
@@ -362,6 +364,7 @@
         td.dataset.l = c.n;
         if(i===0){ td.className = "l"; td.textContent = fmtCell(c, v);  }
         else if(c.t==="mark"){ td.textContent = v; td.className = v==="○"||v==="◎" ? "m-o" : v==="△" ? "m-t" : v==="×" ? "m-x" : ""; }
+        else if(c.t==="url"){ if(v && /^https?:\/\//i.test(v)){ var la = document.createElement("a"); la.className = "btn"; la.href = v; la.target = "_blank"; la.rel = "noopener noreferrer"; la.textContent = "📄 資料"; td.appendChild(la); } }
         else if(c.l==="メモ"){ td.className = "memo"; td.textContent = v; }
         else td.textContent = fmtCell(c, v);
         tr.appendChild(td);
