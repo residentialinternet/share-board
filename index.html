@@ -70,6 +70,7 @@
   th.act{z-index:3}
   th:nth-child(2),td:nth-child(2){position:sticky;left:100px;z-index:2;box-shadow:2px 0 0 var(--line)}
   td.act,th.act{border-right:0}
+  table.noact th:nth-child(2),table.noact td:nth-child(2){left:0}   /* 管理物件タブ＝編集ボタン欄なし：物件名を左端に固定 */
   th:nth-child(2),td:nth-child(2){border-left:1px solid var(--line)}
   td:nth-child(2){background:var(--surface)}
   th:nth-child(2){z-index:3}
@@ -346,6 +347,7 @@
     cs.hidden = !cs.childNodes.length;
   }
   function render(){
+    document.querySelector("table").classList.toggle("noact", tab === "intro");
     var hAct = document.querySelector("#thead th.act"); if(hAct) hAct.style.display = tab === "intro" ? "none" : "";
     var kw = $("q").value.trim().toLowerCase(), rows = tab === "intro" ? introList().slice() : data.rows.filter(function(r){ return rowTab(r) === tab; });
     var introRows = rows;
