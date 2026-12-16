@@ -143,15 +143,15 @@
       <div class="contact" id="contact" hidden></div>
       <button class="btn" id="logout" type="button" title="このブラウザに保存した情報を消します">ログアウト</button>
     </header>
-    <div class="tabs" id="tabs"><button type="button" data-t="prog">進行中<b id="cntProg"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button><button type="button" data-t="intro">導入物件<b id="cntIntro"></b></button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="prog">進行中<b id="cntProg"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button><button type="button" data-t="intro">管理物件<b id="cntIntro"></b></button></div>
     <div id="introbar" hidden><div class="tiles" id="tiles"></div><div class="chips" id="chips"></div></div>
     <div class="tools">
       <input id="q" type="search" placeholder="物件名などで絞り込み">
       <button class="btn primary" id="add" type="button">＋ 物件を追加</button>
       <span class="muted" id="count"></span>
       <a class="btn" id="boxBtn" href="#" target="_blank" rel="noopener noreferrer" hidden>📁 共有フォルダ</a>
-      <a class="btn" id="safieBtn" href="https://safie.link/mypage/auth/login" target="_blank" rel="noopener noreferrer" hidden title="セーフィー（防犯カメラ）のマイページを開きます"><img src="safie.png" alt="" style="height:18px;width:18px;vertical-align:-4px;margin-right:4px">セーフィー</a>
       <a class="btn" id="manualBtn" href="manual/" target="_blank" rel="noopener" title="操作マニュアルを開きます（PDFでも保存できます）">📖 操作マニュアル</a>
+      <a class="btn" id="safieBtn" href="https://safie.link/mypage/auth/login" target="_blank" rel="noopener noreferrer" hidden title="セーフィー（防犯カメラ）を開きます" aria-label="セーフィー"><img src="safie.png" alt="セーフィー" style="height:20px;width:20px;vertical-align:-5px"></a>
       <div class="legend"><span><i style="background:#f4c7c3"></i>お客様入力項目</span><span><i style="background:#fbe58c"></i>レジデンシャルインターネット入力項目</span></div>
     </div>
     <div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
@@ -311,6 +311,7 @@
   // ---------- 導入物件タブ(2026-12-15)：完工日のある物件(失注除く)を、設備・月額・カメラなどの列つきで見る ----------
   var chip = "all";
   function isIntro(r){ return !!r.fin && r.tab !== "lost"; }
+  function introList(){ return data.mrows ? data.mrows : data.rows.filter(isIntro); }   /* 管理物件タブ＝112の管理会社つなぎ(mrows)・無ければ従来どおり */
   function eqOf(r){ return String(r.v["設備区分"] || ""); }
   function chipOk(r){
     if(chip === "wifi") return eqOf(r).indexOf("Wi-Fi") >= 0;
@@ -345,7 +346,7 @@
     cs.hidden = !cs.childNodes.length;
   }
   function render(){
-    var kw = $("q").value.trim().toLowerCase(), rows = data.rows.filter(function(r){ return tab === "intro" ? isIntro(r) : rowTab(r) === tab; });
+    var kw = $("q").value.trim().toLowerCase(), rows = tab === "intro" ? introList().slice() : data.rows.filter(function(r){ return rowTab(r) === tab; });
     var introRows = rows;
     if(tab === "intro") rows = rows.filter(function(r){ return chipOk(r); });
     if(kw) rows = rows.filter(function(r){ return Object.keys(r.v).some(function(k){ return String(r.v[k]).toLowerCase().indexOf(kw)>=0; }); });
@@ -374,7 +375,7 @@
     $("count").textContent = rows.length + "件";
     drawIntro(introRows);
     var en = enabledTabs(); if(en.indexOf(tab) < 0) tab = en[0];
-    var cnt = { prog:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; if(isIntro(x)) cnt.intro++; });
+    var cnt = { prog:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; }); cnt.intro = introList().length;
     $("cntIntro").textContent = cnt.intro;
     $("cntProg").textContent = cnt.prog; $("cntDone").textContent = cnt.done; $("cntLost").textContent = cnt.lost;
     document.querySelectorAll("#tabs button").forEach(function(bt){ bt.hidden = en.indexOf(bt.dataset.t) < 0; bt.classList.toggle("on", bt.dataset.t === tab); });
