@@ -297,7 +297,7 @@
       th.title = "クリックで並べ替え"; th.addEventListener("click", function(){ sortDir = (sortCol===i) ? -sortDir : 1; sortCol = i; render(); });
       tr.appendChild(th);
     });
-    var ta = document.createElement("th"); ta.className = "act"; ta.textContent = ""; ta.style.cursor = "default"; tr.insertBefore(ta, tr.firstChild);
+    if(tab !== "intro"){ var ta = document.createElement("th"); ta.className = "act"; ta.textContent = ""; ta.style.cursor = "default"; tr.insertBefore(ta, tr.firstChild); }   /* 管理物件は閲覧専用＝編集ボタン欄なし */
     $("safieBtn").hidden = !hasCol("カメラ台数");   /* 防犯カメラの列がある共有先だけセーフィーボタンを出す(2026-12-16) */
     var bx = $("boxBtn"); if(F().box && data.box && /^https?:\/\//i.test(data.box)){ bx.href = data.box; bx.hidden = false; } else { bx.hidden = true; }
     if(!F().create) $("empty").textContent = "表示できる物件がまだありません。";
@@ -359,7 +359,7 @@
       if(rowTab(r)!=="prog"){ b = null; }   /* 完工済・失注は閲覧のみ(行の左の表示は出さない・2026-10-20) */
       else if(!F().edit){ b = null; }
       else if(r.lock){ b.textContent = "停止中"; b.disabled = true; b.title = "この物件は編集できません"; } else { b.textContent = "✎ 編集"; b.addEventListener("click", function(){ openForm(r); }); }
-      if(b) ta.appendChild(b); tr.appendChild(ta);
+      if(b) ta.appendChild(b); if(tab !== "intro") tr.appendChild(ta);
       data.columns.forEach(function(c, i){
         var td = document.createElement("td"), v = r.v[c.l];
         td.dataset.l = c.n;
