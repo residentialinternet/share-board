@@ -145,7 +145,7 @@
       <div class="contact" id="contact" hidden></div>
       <button class="btn" id="logout" type="button" title="このブラウザに保存した情報を消します">ログアウト</button>
     </header>
-    <div class="tabs" id="tabs"><button type="button" data-t="prog">進行中<b id="cntProg"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button><button type="button" data-t="intro">管理物件<b id="cntIntro"></b></button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="prog"><span id="lblProg">進行中</span><b id="cntProg"></b></button><button type="button" data-t="progk" hidden>進行中(既存)<b id="cntProgK"></b></button><button type="button" data-t="done">完工済<b id="cntDone"></b></button><button type="button" data-t="lost">失注案件<b id="cntLost"></b></button><button type="button" data-t="intro">管理物件<b id="cntIntro"></b></button></div>
     <div id="introbar" hidden><div class="tiles" id="tiles"></div><div class="chips" id="chips"></div></div>
     <div class="tools">
       <input id="q" type="search" placeholder="物件名などで絞り込み">
@@ -308,7 +308,10 @@
   }
   var tab = "prog";
   function enabledTabs(){ return (data && data.tabs && data.tabs.length) ? data.tabs : ["prog","done"]; }
-  function rowTab(x){ return x.tab || (x.done ? "done" : "prog"); }
+  /* 進行中は、既存・切替の案件(kz)がある共有先だけ「新築」と「既存」の2タブに分ける。新規入力(案件なし)は新築(2026-12-28) */
+  function baseTab(x){ return x.tab || (x.done ? "done" : "prog"); }
+  function splitProg(){ return data.rows.some(function(x){ return x.kz && baseTab(x) === "prog"; }); }
+  function rowTab(x){ var t = baseTab(x); return (t === "prog" && x.kz) ? "progk" : t; }
   document.querySelectorAll("#tabs button").forEach(function(bt){ bt.addEventListener("click", function(){ tab = bt.dataset.t; render(); }); });
   // ---------- 導入物件タブ(2026-12-15)：完工日のある物件(失注除く)を、設備・月額・カメラなどの列つきで見る ----------
   var chip = "all";
@@ -360,7 +363,7 @@
       var tr = document.createElement("tr"); /* 「更新」表示は一旦なし(2026-10-16) */
       var ta = document.createElement("td"); ta.className = "act";
       var b = document.createElement("button"); b.className = "btn"; b.type="button";
-      if(rowTab(r)!=="prog"){ b = null; }   /* 完工済・失注は閲覧のみ(行の左の表示は出さない・2026-10-20) */
+      if(baseTab(r)!=="prog"){ b = null; }   /* 完工済・失注は閲覧のみ(行の左の表示は出さない・2026-10-20) */
       else if(!F().edit){ b = null; }
       else if(r.lock){ b.textContent = "停止中"; b.disabled = true; b.title = "この物件は編集できません"; } else { b.textContent = "✎ 編集"; b.addEventListener("click", function(){ openForm(r); }); }
       if(b) ta.appendChild(b); if(tab === "intro") ta.style.display = "none"; tr.appendChild(ta);   /* 管理物件は閲覧専用＝編集ボタン欄なし */
@@ -378,10 +381,12 @@
     });
     $("count").textContent = rows.length + "件";
     drawIntro(introRows);
-    var en = enabledTabs(); if(en.indexOf(tab) < 0) tab = en[0];
-    var cnt = { prog:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; }); cnt.intro = introList().length;
+    var en = enabledTabs().slice(), split = splitProg(); if(split && en.indexOf("prog") >= 0) en.splice(en.indexOf("prog") + 1, 0, "progk");
+    $("lblProg").textContent = split ? "進行中(新築)" : "進行中";
+    if(en.indexOf(tab) < 0){ tab = en[0]; return render(); }
+    var cnt = { prog:0, progk:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; }); cnt.intro = introList().length;
     $("cntIntro").textContent = cnt.intro;
-    $("cntProg").textContent = cnt.prog; $("cntDone").textContent = cnt.done; $("cntLost").textContent = cnt.lost;
+    $("cntProgK").textContent = cnt.progk; $("cntProg").textContent = cnt.prog; $("cntDone").textContent = cnt.done; $("cntLost").textContent = cnt.lost;
     document.querySelectorAll("#tabs button").forEach(function(bt){ bt.hidden = en.indexOf(bt.dataset.t) < 0; bt.classList.toggle("on", bt.dataset.t === tab); });
     $("tabs").hidden = en.length < 2;
     $("add").hidden = (tab !== "prog") || !F().create;
