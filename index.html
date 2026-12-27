@@ -308,10 +308,9 @@
   }
   var tab = "prog";
   function enabledTabs(){ return (data && data.tabs && data.tabs.length) ? data.tabs : ["prog","done"]; }
-  /* 進行中は、既存・切替の案件(kz)がある共有先だけ「新築」と「既存」の2タブに分ける。新規入力(案件なし)は新築(2026-12-28) */
+  /* 進行中を「新築」「既存」に分けるかは共有先の設定(data.tabs)。既存・切替の案件(kz)は既存タブ、案件のない新規入力は新築タブ(2026-12-28) */
   function baseTab(x){ return x.tab || (x.done ? "done" : "prog"); }
-  function splitProg(){ return data.rows.some(function(x){ return x.kz && baseTab(x) === "prog"; }); }
-  function rowTab(x){ var t = baseTab(x); return (t === "prog" && x.kz) ? "progk" : t; }
+  function rowTab(x){ var t = baseTab(x); return (data.split && t === "prog" && x.kz) ? "progk" : t; }
   document.querySelectorAll("#tabs button").forEach(function(bt){ bt.addEventListener("click", function(){ tab = bt.dataset.t; render(); }); });
   // ---------- 導入物件タブ(2026-12-15)：完工日のある物件(失注除く)を、設備・月額・カメラなどの列つきで見る ----------
   var chip = "all";
@@ -381,8 +380,8 @@
     });
     $("count").textContent = rows.length + "件";
     drawIntro(introRows);
-    var en = enabledTabs().slice(), split = splitProg(); if(split && en.indexOf("prog") >= 0) en.splice(en.indexOf("prog") + 1, 0, "progk");
-    $("lblProg").textContent = split ? "進行中(新築)" : "進行中";
+    var en = enabledTabs();
+    $("lblProg").textContent = data.split ? "進行中(新築)" : "進行中";
     if(en.indexOf(tab) < 0){ tab = en[0]; return render(); }
     var cnt = { prog:0, progk:0, done:0, lost:0, intro:0 }; data.rows.forEach(function(x){ cnt[rowTab(x)]++; }); cnt.intro = introList().length;
     $("cntIntro").textContent = cnt.intro;
@@ -391,6 +390,7 @@
     $("tabs").hidden = en.length < 2;
     $("add").hidden = (tab !== "prog") || !F().create;
     var ah = document.querySelector("th.act"); if(ah) document.documentElement.style.setProperty("--actw", ah.getBoundingClientRect().width + "px");
+    $("empty").textContent = (F().create && tab === "prog") ? "表示できる物件がまだありません。「＋ 物件を追加」から入力してください。" : "表示できる物件がまだありません。";
     $("empty").hidden = rows.length > 0;
     $("thead").parentNode.hidden = false;   // 物件が0件でも見出し(項目の設定状況)は表示する
   }
