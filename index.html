@@ -293,17 +293,8 @@
       if(ct.mail){ var ma = document.createElement("a"); ma.textContent = "✉ " + ct.mail; if(/^[^\s@<>"]+@[^\s@<>"]+$/.test(ct.mail)) ma.href = "mailto:" + ct.mail; cb.appendChild(ma); }
       cb.hidden = false;
     } else { cb.hidden = true; }
-    var tr = document.createElement("tr");
-    data.columns.forEach(function(c, i){
-      var th = document.createElement("th"); th.style.background = c.c; th.textContent = c.n;
-      th.title = "クリックで並べ替え"; th.addEventListener("click", function(){ sortDir = (sortCol===i) ? -sortDir : 1; sortCol = i; render(); });
-      tr.appendChild(th);
-    });
-    var ta = document.createElement("th"); ta.className = "act"; ta.textContent = ""; ta.style.cursor = "default"; tr.insertBefore(ta, tr.firstChild);
-    $("safieBtn").hidden = !hasCol("カメラ台数");   /* 防犯カメラの列がある共有先だけセーフィーボタンを出す(2026-12-16) */
     var bx = $("boxBtn"); if(F().box && data.box && /^https?:\/\//i.test(data.box)){ bx.href = data.box; bx.hidden = false; } else { bx.hidden = true; }
     if(!F().create) $("empty").textContent = "表示できる物件がまだありません。";
-    $("thead").textContent = ""; $("thead").appendChild(tr);
     render();
   }
   var tab = "prog";
@@ -311,7 +302,7 @@
   /* 進行中を「新築」「既存」に分けるかは共有先の設定(data.tabs)。既存・切替の案件(kz)は既存タブ、案件のない新規入力は新築タブ(2026-12-28) */
   function baseTab(x){ return x.tab || (x.done ? "done" : "prog"); }
   function rowTab(x){ var t = baseTab(x); return (data.split && t === "prog" && x.kz) ? "progk" : t; }
-  document.querySelectorAll("#tabs button").forEach(function(bt){ bt.addEventListener("click", function(){ tab = bt.dataset.t; render(); }); });
+  document.querySelectorAll("#tabs button").forEach(function(bt){ bt.addEventListener("click", function(){ tab = bt.dataset.t; sortCol = null; sortDir = 1; render(); }); });
   // ---------- 導入物件タブ(2026-12-15)：完工日のある物件(失注除く)を、設備・月額・カメラなどの列つきで見る ----------
   var chip = "all";
   function isIntro(r){ return !!r.fin && r.tab !== "lost"; }
@@ -324,7 +315,21 @@
     if(chip === "cam") return (Number(r.v["カメラ台数"]) || 0) > 0;
     return true;
   }
-  function hasCol(l){ return data.columns.some(function(c){ return c.l === l; }); }
+  /* 「進行中(既存)」タブは既存用の列(表示・順番が新築と違う時だけ届く・2026-12-29) */
+  function cols(){ return (data.split && tab === "progk" && data.columnsK) ? data.columnsK : data.columns; }
+  /* 見出し行。タブで列が変わるので描くたびに作り直す(2026-12-29) */
+  function buildHead(){
+    var tr = document.createElement("tr");
+    cols().forEach(function(c, i){
+      var th = document.createElement("th"); th.style.background = c.c; th.textContent = c.n;
+      th.title = "クリックで並べ替え"; th.addEventListener("click", function(){ sortDir = (sortCol===i) ? -sortDir : 1; sortCol = i; render(); });
+      tr.appendChild(th);
+    });
+    var ta = document.createElement("th"); ta.className = "act"; ta.textContent = ""; ta.style.cursor = "default"; tr.insertBefore(ta, tr.firstChild);
+    $("safieBtn").hidden = !hasCol("カメラ台数");   /* 防犯カメラの列がある共有先だけセーフィーボタンを出す(2026-12-16) */
+    $("thead").textContent = ""; $("thead").appendChild(tr);
+  }
+  function hasCol(l){ return cols().some(function(c){ return c.l === l; }); }
   function drawIntro(rows){
     var bar = $("introbar"), on = tab === "intro";
     bar.hidden = !on; if(!on) return;
@@ -350,13 +355,14 @@
     cs.hidden = !cs.childNodes.length;
   }
   function render(){
+    buildHead();
     document.querySelector("table").classList.toggle("noact", tab === "intro");
     var hAct = document.querySelector("#thead th.act"); if(hAct) hAct.style.display = tab === "intro" ? "none" : "";
     var kw = $("q").value.trim().toLowerCase(), rows = tab === "intro" ? introList().slice() : data.rows.filter(function(r){ return rowTab(r) === tab; });
     var introRows = rows;
     if(tab === "intro") rows = rows.filter(function(r){ return chipOk(r); });
     if(kw) rows = rows.filter(function(r){ return Object.keys(r.v).some(function(k){ return String(r.v[k]).toLowerCase().indexOf(kw)>=0; }); });
-    if(sortCol!=null){ var cl = data.columns[sortCol].l; rows.sort(function(a,b){ var x=a.v[cl], y=b.v[cl]; if(data.columns[sortCol].t==="num"){ x=Number(x)||0; y=Number(y)||0; } return (x<y?-1:x>y?1:0)*sortDir; }); }
+    if(sortCol!=null){ var cl = cols()[sortCol].l; rows.sort(function(a,b){ var x=a.v[cl], y=b.v[cl]; if(cols()[sortCol].t==="num"){ x=Number(x)||0; y=Number(y)||0; } return (x<y?-1:x>y?1:0)*sortDir; }); }
     var tb = $("tbody"); tb.textContent = "";
     rows.forEach(function(r){
       var tr = document.createElement("tr"); /* 「更新」表示は一旦なし(2026-10-16) */
@@ -366,7 +372,7 @@
       else if(!F().edit){ b = null; }
       else if(r.lock){ b.textContent = "停止中"; b.disabled = true; b.title = "この物件は編集できません"; } else { b.textContent = "✎ 編集"; b.addEventListener("click", function(){ openForm(r); }); }
       if(b) ta.appendChild(b); if(tab === "intro") ta.style.display = "none"; tr.appendChild(ta);   /* 管理物件は閲覧専用＝編集ボタン欄なし */
-      data.columns.forEach(function(c, i){
+      cols().forEach(function(c, i){
         var td = document.createElement("td"), v = r.v[c.l];
         td.dataset.l = c.n;
         if(i===0){ td.className = "l"; td.textContent = fmtCell(c, v);  }
@@ -397,7 +403,7 @@
   $("q").addEventListener("input", render);
 
   // ---------- 入力フォーム ----------
-  function editableCols(){ return data.columns.filter(function(c){ return c.by==="先方"; }); }
+  function editableCols(){ return cols().filter(function(c){ return c.by==="先方"; }); }
   function openForm(row){
     editing = row || null; $("formErr").textContent = "";
     $("dlgTitle").textContent = row ? "物件の編集" : "物件を追加";
@@ -460,7 +466,7 @@
       // 画面に先に反映（本反映は1分ほどあと）
       var wasNew = !editing;
       if(editing){ Object.keys(fields).forEach(function(l){ editing.v[l] = fields[l]; }); }
-      else { var v = {}; data.columns.forEach(function(c){ v[c.l] = fields[c.l] || ""; }); editing = {id:res.recordId, st:"先方入力・未対応", upd:false, lock:false, v:v}; data.rows.push(editing); }
+      else { var v = {}; cols().forEach(function(c){ v[c.l] = fields[c.l] || ""; }); editing = {id:res.recordId, st:"先方入力・未対応", upd:false, lock:false, v:v}; data.rows.push(editing); }
       render();
       $("upl").hidden = !F().upload; $("dlgTitle").textContent = "保存しました"; 
       var upOk = true;
